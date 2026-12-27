@@ -86,4 +86,29 @@ def register_farm():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()            
+            conn.close()      
+def list_farms():
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT farm_id, farm_name, owner_name, location FROM farms ORDER BY farm_id")
+        rows = cursor.fetchall()
+
+        if not rows:
+            print("\nNo farms registered yet.")
+            return False
+
+        print("\n--- Registered Farms ---")
+        print(f"{'ID':<5} {'Farm Name':<22} {'Owner':<20} {'Location':<20}")
+        print("-" * 70)
+        for row in rows:
+            print(f"{row[0]:<5} {row[1]:<22} {row[2]:<20} {row[3]:<20}")
+        return True
+    except Error as err:
+        print(f"Database error: {err}")
+        return False
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()                  
