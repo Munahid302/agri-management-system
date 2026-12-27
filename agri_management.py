@@ -60,3 +60,30 @@ def initialize_database():
         if conn and conn.is_connected():
             cursor.close()
             conn.close()
+def register_farm():
+    print("\n--- Register New Farm ---")
+    farm_name = input("Farm Name: ").strip()
+    owner_name = input("Owner Name: ").strip()
+    location = input("Location: ").strip()
+
+    if not farm_name or not owner_name or not location:
+        print("Error: All fields are required.")
+        return
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        query = """
+            INSERT INTO farms (farm_name, owner_name, location)
+            VALUES (%s, %s, %s)
+        """
+        cursor.execute(query, (farm_name, owner_name, location))
+        conn.commit()
+        print(f"Success: Farm '{farm_name}' registered with ID {cursor.lastrowid}.")
+    except Error as err:
+        print(f"Database error: {err}")
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()            
