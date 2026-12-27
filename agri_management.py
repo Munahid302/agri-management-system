@@ -111,4 +111,70 @@ def list_farms():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()                  
+            conn.close()   
+def record_crop_production():
+    if not list_farms():
+        return
+
+    print("\n--- Record Cultivated Area & Harvest ---")
+    try:
+        farm_id = int(input("Enter Farm ID: "))
+        crop_name = input("Crop Name: ").strip().title()
+        area_acres = float(input("Cultivated Land Area (acres): "))
+        harvest_kg = float(input("Harvested Quantity (kg): "))
+        cost_per_acre = float(input("Production Cost per Acre ($): "))
+        price_per_kg = float(input("Selling Price per kg ($): "))
+
+        if not crop_name or area_acres <= 0 or harvest_kg < 0 or cost_per_acre < 0 or price_per_kg < 0:
+            print("Error: Invalid input values.")
+            return
+    except ValueError:
+        print("Error: Please enter valid numeric values.")
+        return
+
+    total_cost = area_acres * cost_per_acre
+    total_revenue = harvest_kg * price_per_kg
+    net_profit = total_revenue - total_cost
+    yield_per_acre = harvest_kg / area_acres
+    profit_margin_pct = (net_profit / total_revenue * 100) if total_revenue > 0 else 0.0
+
+    print("\n--- Calculated Financial Summary ---")
+    print(f"Yield per Acre : {yield_per_acre:,.2f} kg/acre")
+    print(f"Total Cost     : ${total_cost:,.2f}")
+    print(f"Total Revenue  : ${total_revenue:,.2f}")
+    print(f"Net Profit/Loss: ${net_profit:,.2f}")
+    print(f"Profit Margin  : {profit_margin_pct:.2f}%")
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        query = """
+            INSERT INTO crop_records (
+                farm_id, crop_name, cultivated_area_acres, harvested_qty_kg,
+                cost_per_acre, price_per_kg, total_cost, total_revenue,
+                net_profit, profit_margin_pct
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        values = (
+            farm_id,
+            crop_name,
+            area_acres,
+            harvest_kg,
+            cost_per_acre,
+            price_per_kg,
+            round(total_cost, 2),
+            round(total_revenue, 2),
+            round(net_profit, 2),
+            round(profit_margin_pct, 2)
+        )
+        cursor.execute(query, values)
+        conn.commit()
+        print(f"Success: Record saved with ID {cursor.lastrowid}.")
+    except Error as err:
+        print(f"Database error: Ensure Farm ID {farm_id} exists. Details: {err}")
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()                           
