@@ -177,4 +177,76 @@ def record_crop_production():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()                           
+            conn.close()   
+def display_crop_summary():
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        query = """
+            SELECT
+                crop_name,
+                COUNT(*) AS total_records,
+                SUM(cultivated_area_acres) AS total_area,
+                SUM(harvested_qty_kg) AS total_harvest,
+                SUM(total_cost) AS sum_cost,
+                SUM(total_revenue) AS sum_revenue,
+                SUM(net_profit) AS sum_profit
+            FROM crop_records
+            GROUP BY crop_name
+            ORDER BY sum_profit DESC
+        """
+        cursor.execute(query)
+        rows = cursor.fetchall()
+
+        if not rows:
+            print("\nNo crop production records found.")
+            return
+
+        print("\n--- Crop-Wise Production Summary ---")
+        print(f"{'Crop':<14} {'Recs':<5} {'Area (ac)':<11} {'Harvest (kg)':<13} {'Cost ($)':<12} {'Revenue ($)':<13} {'Net Profit ($)':<14}")
+        print("-" * 88)
+        for row in rows:
+            print(
+                f"{row[0]:<14} {row[1]:<5} {row[2]:<11.2f} {row[3]:<13.2f} "
+                f"{row[4]:<12.2f} {row[5]:<13.2f} {row[6]:<14.2f}"
+            )
+    except Error as err:
+        print(f"Database error: {err}")
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+
+def main():
+    initialize_database()
+
+    while True:
+        print("\n=== Agricultural Management System ===")
+        print("1. Register New Farm")
+        print("2. List Registered Farms")
+        print("3. Record Cultivated Area & Harvest")
+        print("4. Display Crop-Wise Production Summary")
+        print("5. Exit")
+
+        choice = input("Select an option (1-5): ").strip()
+
+        if choice == "1":
+            register_farm()
+        elif choice == "2":
+            list_farms()
+        elif choice == "3":
+            record_crop_production()
+        elif choice == "4":
+            display_crop_summary()
+        elif choice == "5":
+            print("Exiting Agricultural Management System. Goodbye!")
+            break
+        else:
+            print("Invalid choice. Please enter a number from 1 to 5.")
+
+
+if __name__ == "__main__":
+    main()
+                                   
