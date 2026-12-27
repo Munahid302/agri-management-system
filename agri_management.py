@@ -4,7 +4,7 @@ from mysql.connector import Error
 DB_CONFIG = {
     "host": "localhost",
     "user": "root",
-    "password": "your_password",
+    "password": "your_password",  # Local MySQL password
     "database": "agri_management"
 }
 
@@ -14,13 +14,11 @@ def get_connection():
 
 
 def initialize_database():
+    # Connect without DB name to create it if missing
+    setup_config = {k: v for k, v in DB_CONFIG.items() if k != "database"}
     conn = None
     try:
-        conn = mysql.connector.connect(
-            host=DB_CONFIG["host"],
-            user=DB_CONFIG["user"],
-            password=DB_CONFIG["password"]
-        )
+        conn = mysql.connector.connect(**setup_config)
         cursor = conn.cursor()
         cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_CONFIG['database']}")
         cursor.execute(f"USE {DB_CONFIG['database']}")
@@ -35,6 +33,7 @@ def initialize_database():
             )
         """)
 
+        # Deleting a farm also deletes its crop records
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS crop_records (
                 record_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -57,9 +56,12 @@ def initialize_database():
     except Error as err:
         print(f"Database initialization error: {err}")
     finally:
+        # Close DB resources
         if conn and conn.is_connected():
             cursor.close()
             conn.close()
+
+
 def register_farm():
     print("\n--- Register New Farm ---")
     farm_name = input("Farm Name: ").strip()
@@ -74,6 +76,7 @@ def register_farm():
     try:
         conn = get_connection()
         cursor = conn.cursor()
+        # Parameterized query prevents SQL injection
         query = """
             INSERT INTO farms (farm_name, owner_name, location)
             VALUES (%s, %s, %s)
@@ -86,7 +89,9 @@ def register_farm():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()      
+            conn.close()
+
+
 def list_farms():
     conn = None
     try:
@@ -111,20 +116,25 @@ def list_farms():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()   
+            conn.close()
+
+
 def record_crop_production():
+    # Exit if no farms exist yet
     if not list_farms():
         return
 
     print("\n--- Record Cultivated Area & Harvest ---")
     try:
         farm_id = int(input("Enter Farm ID: "))
+        # Title Case keeps crop grouping consistent
         crop_name = input("Crop Name: ").strip().title()
         area_acres = float(input("Cultivated Land Area (acres): "))
         harvest_kg = float(input("Harvested Quantity (kg): "))
         cost_per_acre = float(input("Production Cost per Acre ($): "))
         price_per_kg = float(input("Selling Price per kg ($): "))
 
+        # Reject empty names, non-positive area, or negative numbers
         if not crop_name or area_acres <= 0 or harvest_kg < 0 or cost_per_acre < 0 or price_per_kg < 0:
             print("Error: Invalid input values.")
             return
@@ -132,12 +142,15 @@ def record_crop_production():
         print("Error: Please enter valid numeric values.")
         return
 
-    total_cost = area_acres * cost_per_acre
-    total_revenue = harvest_kg * price_per_kg
-    net_profit = total_revenue - total_cost
-    yield_per_acre = harvest_kg / area_acres
+    # Financial & yield calculations
+    total_cost = area_acres * cost_per_acre      # Total farming cost
+    total_revenue = harvest_kg * price_per_kg    # Gross harvest earnings
+    net_profit = total_revenue - total_cost      # Profit (negative = loss)
+    yield_per_acre = harvest_kg / area_acres     # Output per acre
+    # Avoid divide-by-zero when revenue is 0
     profit_margin_pct = (net_profit / total_revenue * 100) if total_revenue > 0 else 0.0
 
+    # Format to 2 decimal places with commas
     print("\n--- Calculated Financial Summary ---")
     print(f"Yield per Acre : {yield_per_acre:,.2f} kg/acre")
     print(f"Total Cost     : ${total_cost:,.2f}")
@@ -149,6 +162,7 @@ def record_crop_production():
     try:
         conn = get_connection()
         cursor = conn.cursor()
+        # Parameterized insert
         query = """
             INSERT INTO crop_records (
                 farm_id, crop_name, cultivated_area_acres, harvested_qty_kg,
@@ -157,6 +171,7 @@ def record_crop_production():
             )
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
+        # Round values to match SQL DECIMAL(x, 2)
         values = (
             farm_id,
             crop_name,
@@ -177,12 +192,15 @@ def record_crop_production():
     finally:
         if conn and conn.is_connected():
             cursor.close()
-            conn.close()   
+            conn.close()
+
+
 def display_crop_summary():
     conn = None
     try:
         conn = get_connection()
         cursor = conn.cursor()
+        # Aggregate per crop, sorted by highest profit
         query = """
             SELECT
                 crop_name,
@@ -249,4 +267,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-                                   
+    
