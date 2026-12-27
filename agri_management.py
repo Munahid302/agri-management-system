@@ -1,0 +1,62 @@
+import mysql.connector
+from mysql.connector import Error
+
+DB_CONFIG = {
+    "host": "localhost",
+    "user": "root",
+    "password": "your_password",
+    "database": "agri_management"
+}
+
+
+def get_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+
+
+def initialize_database():
+    conn = None
+    try:
+        conn = mysql.connector.connect(
+            host=DB_CONFIG["host"],
+            user=DB_CONFIG["user"],
+            password=DB_CONFIG["password"]
+        )
+        cursor = conn.cursor()
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_CONFIG['database']}")
+        cursor.execute(f"USE {DB_CONFIG['database']}")
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS farms (
+                farm_id INT AUTO_INCREMENT PRIMARY KEY,
+                farm_name VARCHAR(100) NOT NULL,
+                owner_name VARCHAR(100) NOT NULL,
+                location VARCHAR(150) NOT NULL,
+                registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS crop_records (
+                record_id INT AUTO_INCREMENT PRIMARY KEY,
+                farm_id INT NOT NULL,
+                crop_name VARCHAR(100) NOT NULL,
+                cultivated_area_acres DECIMAL(10, 2) NOT NULL,
+                harvested_qty_kg DECIMAL(10, 2) NOT NULL,
+                cost_per_acre DECIMAL(10, 2) NOT NULL,
+                price_per_kg DECIMAL(10, 2) NOT NULL,
+                total_cost DECIMAL(12, 2) NOT NULL,
+                total_revenue DECIMAL(12, 2) NOT NULL,
+                net_profit DECIMAL(12, 2) NOT NULL,
+                profit_margin_pct DECIMAL(6, 2) NOT NULL,
+                recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (farm_id) REFERENCES farms(farm_id)
+                    ON DELETE CASCADE
+            )
+        """)
+        conn.commit()
+    except Error as err:
+        print(f"Database initialization error: {err}")
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
