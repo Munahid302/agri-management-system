@@ -1,5 +1,9 @@
 import mysql.connector
 from mysql.connector import Error
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+
 
 DB_CONFIG = {
     "host": "localhost",
@@ -235,6 +239,85 @@ def display_crop_summary():
         if conn and conn.is_connected():
             cursor.close()
             conn.close()
+            
+def predict_crop_production():
+    print("\n--- AI Crop Production Estimator (Linear Regression) ---")
+    crop_name = input("Enter Crop Name to analyze (e.g., Wheat): ").strip().title()
+    if not crop_name:
+        print("Error: Crop name cannot be empty.")
+        return
+
+    # Pull historical records from MySQL for the selected crop
+    conn = None
+    rows = []
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        query = """
+            SELECT cultivated_area_acres, harvested_qty_kg
+            FROM crop_records
+            WHERE crop_name = %s
+        """
+        cursor.execute(query, (crop_name,))
+        rows = cursor.fetchall()
+    except Error as err:
+        print(f"Database error: {err}")
+        return
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+    # Use DB records if at least 2 exist; otherwise fall back to sample data
+    if len(rows) >= 2:
+        X = np.array([[float(r[0])] for r in rows])
+        y = np.array([float(r[1]) for r in rows])
+        data_source = f"MySQL database ({len(rows)} records)"
+    else:
+        print("Fewer than 2 DB records found — using sample historical data.")
+        X = np.array([[2], [4], [5], [8], [10], [12], [15], [20]])   # Acres
+        y = np.array([3800, 7900, 9600, 16200, 19800, 24100, 29500, 40200])  # kg
+        data_source = "Sample historical data (8 records)"
+
+    # Train Simple Linear Regression model (1 input variable: area -> harvest)
+    model = LinearRegression()
+    model.fit(X, y)
+
+    try:
+        target_area = float(input(f"Enter cultivated area (acres) to predict {crop_name} yield: "))
+        if target_area <= 0:
+            print("Error: Area must be greater than 0.")
+            return
+    except ValueError:
+        print("Error: Please enter a valid number.")
+        return
+
+    # Predict production for the entered land area
+    predicted_kg = model.predict([[target_area]])[0]
+    r2_score = model.score(X, y)
+
+    print("\n--- Prediction Result ---")
+    print(f"Data Source         : {data_source}")
+    print(f"Estimated Production: {predicted_kg:,.2f} kg")
+    print(f"Model Formula       : y = {model.coef_[0]:.2f}x + {model.intercept_:.2f}")
+    print(f"R² Score (fit)      : {r2_score:.4f}")
+
+    # Plot historical points, regression line, and the new prediction
+    x_line = np.linspace(X.min(), max(X.max(), target_area), 100).reshape(-1, 1)
+    y_line = model.predict(x_line)
+
+    plt.figure(figsize=(8, 5))
+    plt.scatter(X, y, color="black", label="Historical Records")
+    plt.plot(x_line, y_line, color="gray", linestyle="-", linewidth=2, label="Regression Line")
+    plt.scatter([[target_area]], [predicted_kg], color="red", s=90, zorder=5, label=f"Prediction ({target_area} ac)")
+
+    plt.title(f"Simple Linear Regression: {crop_name} Production Estimator")
+    plt.xlabel("Cultivated Land Area (acres)")
+    plt.ylabel("Harvested Quantity (kg)")
+    plt.legend()
+    plt.grid(True, linestyle="--", alpha=0.5)
+    plt.tight_layout()
+    plt.show()            
 
 
 def main():
@@ -246,9 +329,10 @@ def main():
         print("2. List Registered Farms")
         print("3. Record Cultivated Area & Harvest")
         print("4. Display Crop-Wise Production Summary")
-        print("5. Exit")
+        print("5. Predict Crop Production (AI Linear Regression)")
+        print("6. Exit")
 
-        choice = input("Select an option (1-5): ").strip()
+        choice = input("Select an option (1-6): ").strip()
 
         if choice == "1":
             register_farm()
@@ -259,10 +343,12 @@ def main():
         elif choice == "4":
             display_crop_summary()
         elif choice == "5":
+            predict_crop_production()
+        elif choice == "6":
             print("Exiting Agricultural Management System. Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter a number from 1 to 5.")
+            print("Invalid choice. Please enter a number from 1 to 6.")
 
 
 if __name__ == "__main__":
